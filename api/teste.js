@@ -18,7 +18,7 @@ module.exports = async (req, res) => {
     if (!browser) throw new Error('o navegador da Vercel não abriu em 15 s');
     page = await browser.newPage();
     await page.setViewport({ width: 1280, height: 800 });
-    const resp = await page.goto(r.url, { waitUntil: 'commit', timeout: 15000 }).catch((e) => { r.avisoGoto = e.message.split('\n')[0]; return null; });
+    const resp = await page.goto(r.url, { waitUntil: 'domcontentloaded', timeout: 15000 }).catch((e) => { r.avisoGoto = e.message.split('\n')[0]; return null; });
     r.status = resp ? resp.status() : null;
     // até 20 s esperando a tela de login ou um desafio
     const fim = Date.now() + 20000;
