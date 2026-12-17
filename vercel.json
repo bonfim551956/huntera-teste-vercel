@@ -1,5 +1,8 @@
 {
-  "functions": { "api/teste.js": { "maxDuration": 60, "memory": 1024 } },
+  "functions": {
+    "api/teste.js": { "maxDuration": 60, "memory": 1024 },
+    "api/login.js": { "maxDuration": 120, "memory": 1024 }
+  },
   "regions": ["gru1"],
   "rewrites": [{ "source": "/", "destination": "/api/teste" }]
 }
