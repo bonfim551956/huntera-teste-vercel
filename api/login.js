@@ -7,6 +7,7 @@ const chromium = require('@sparticuz/chromium');
 const puppeteer = require('puppeteer-core');
 
 const espera = (ms) => new Promise((ok) => setTimeout(ok, ms));
+const comLimite = (p, ms, padrao) => Promise.race([p, espera(ms).then(() => padrao)]);
 const DESAFIO = /Confirme que você é humano|confirm you are human|Verify you are human|Just a moment|Verifique se você é humano/i;
 
 module.exports = async (req, res) => {
@@ -19,10 +20,13 @@ module.exports = async (req, res) => {
   const passo = (m) => passos.push(`${Math.round((Date.now() - inicio) / 1000)}s · ${m}`);
   let browser, page, resultado = 'INCERTO';
   try {
-    browser = await puppeteer.launch({ args: chromium.args, executablePath: await chromium.executablePath(), headless: true });
+    browser = await comLimite(puppeteer.launch({ args: chromium.args, executablePath: await chromium.executablePath(), headless: true }), 15000, null);
+    if (!browser) throw new Error('o navegador da Vercel não abriu em 15 s');
     page = await browser.newPage();
+    page.setDefaultTimeout(20000);
+    await page.setExtraHTTPHeaders({ 'Accept-Language': 'pt-BR,pt;q=0.9' });
     await page.setViewport({ width: 1280, height: 800 });
-    const texto = () => page.evaluate(() => (document.body ? document.body.innerText : ''));
+    const texto = () => comLimite(page.evaluate(() => (document.body ? document.body.innerText : '')).catch(() => ''), 3000, '');
 
     // 1) login
     await page.goto('https://huntera.com.br/login', { waitUntil: 'domcontentloaded', timeout: 30000 });
@@ -50,7 +54,7 @@ module.exports = async (req, res) => {
     await espera(1500);
     // outro personagem da conta online: confirma "Entrar com <nome>"
     const conf = await page.$$('button');
-    for (const b of conf) { const t = (await b.evaluate((x) => x.textContent.trim())); if (new RegExp('^Entrar com ' + personagem + '$', 'i').test(t)) { await b.click(); passo('confirmei "Entrar com ' + personagem + '"'); break; } }
+    for (const b of conf) { const t = (await b.evaluate((x) => x.textContent.trim())); if (new RegExp('^(Entrar com|Enter with) ' + personagem + '$', 'i').test(t)) { await b.click(); passo('confirmei "Entrar com ' + personagem + '"'); break; } }
 
     // 3) espera entrar no mundo ou aparecer a verificação
     const fim = Date.now() + 40000;
@@ -67,14 +71,14 @@ module.exports = async (req, res) => {
       const stamina = await page.$eval('.hud-stamina-clock', (e) => e.textContent).catch(() => '?');
       passo('stamina ' + stamina);
       await page.evaluate(() => { for (const g of document.querySelectorAll('.broadcast-gate')) { const b = [...g.querySelectorAll('button')].find((x) => /Fechar|Close/i.test(x.textContent)); if (b) b.click(); } });
-      await page.click('.top-nav button[aria-label="Opções"]').catch(() => {});
+      await page.click('.top-nav button[aria-label="Opções"], .top-nav button[aria-label="Options"]').catch(() => {});
       await espera(800);
       const sair = await page.$$('button');
-      for (const b of sair) { const t = await b.evaluate((x) => x.textContent.trim()); if (/^Sair do jogo/i.test(t) && !/continuar|terminar/i.test(t)) { await b.click(); break; } }
+      for (const b of sair) { const t = await b.evaluate((x) => x.textContent.trim()); if (/^(Sair do jogo|Leave game)/i.test(t) && !/continuar|terminar|keep hunting|end the hunt/i.test(t)) { await b.click(); break; } }
       await espera(1000);
       const cont = await page.$$('button');
       let saiu = false;
-      for (const b of cont) { const t = await b.evaluate((x) => x.textContent.trim()); if (/Sair do jogo e continuar caçando/i.test(t)) { await b.click(); saiu = true; break; } }
+      for (const b of cont) { const t = await b.evaluate((x) => x.textContent.trim()); if (/Sair do jogo e continuar caçando|Leave the game and keep hunting/i.test(t)) { await b.click(); saiu = true; break; } }
       await espera(2000);
       passo(saiu ? 'saí com "continuar caçando"' : 'não achei "continuar caçando" (a hunt deve seguir; confira no jogo)');
     }
@@ -82,8 +86,8 @@ module.exports = async (req, res) => {
     if (e.message !== 'parar') { resultado = 'ERRO'; passo('erro: ' + e.message.split('\n')[0]); }
   }
   let print = '';
-  try { if (page) print = 'data:image/jpeg;base64,' + (await page.screenshot({ type: 'jpeg', quality: 55, encoding: 'base64' })); } catch {}
-  if (browser) await browser.close().catch(() => {});
+  try { if (page) { const shot = await comLimite(page.screenshot({ type: 'jpeg', quality: 55, encoding: 'base64' }).catch(() => null), 5000, null); if (shot) print = 'data:image/jpeg;base64,' + shot; } } catch {}
+  if (browser) await comLimite(browser.close().catch(() => {}), 3000, null);
   const seg = Math.round((Date.now() - inicio) / 1000);
   const cor = /^PASSOU/.test(resultado) ? '#73DACA' : /BARRADO|ERRO|FALHOU/.test(resultado) ? '#F7768E' : '#E0AF68';
   const esc = (s) => String(s).replace(/[&<>]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]));
