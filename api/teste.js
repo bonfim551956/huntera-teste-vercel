@@ -1,3 +1,5 @@
+// Na Vercel o @sparticuz/chromium só extrai as bibliotecas do sistema (libnss3 etc.) se achar que está no Node 20/22 da AWS
+process.env.AWS_LAMBDA_JS_RUNTIME = process.env.AWS_LAMBDA_JS_RUNTIME || 'nodejs22.x';
 // Etapa 1 do teste: abre a página de login do Huntera a partir da Vercel (sem login, sem senha)
 // e diz se a Cloudflare barrou. Não entra em conta nenhuma e não clica em nada.
 const chromium = require('@sparticuz/chromium');
