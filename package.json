@@ -1,0 +1,10 @@
+{
+  "name": "huntera-teste-vercel",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Teste: a Vercel consegue abrir o Huntera sem ser barrada pela Cloudflare?",
+  "dependencies": {
+    "@sparticuz/chromium": "^131.0.0",
+    "puppeteer-core": "^23.10.0"
+  }
+}
